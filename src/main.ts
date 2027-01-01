@@ -3,12 +3,14 @@ import "./style.css";
 type Player = "black" | "white";
 type Cell = Player | null;
 type Board = Cell[][];
+type GameMode = "two-player" | "computer";
 type GameState = {
   board: Board;
   turn: Player;
   lastMove: [number, number] | null;
   finished: boolean;
   passed: Player | null;
+  mode: GameMode;
 };
 
 const STORAGE_KEY = "reversi-game-v1";
@@ -27,14 +29,17 @@ const turnLabel = document.querySelector<HTMLSpanElement>("#turn-label")!;
 const turnHint = document.querySelector<HTMLSpanElement>("#turn-hint")!;
 const turnCount = document.querySelector<HTMLSpanElement>("#turn-count")!;
 const saveStatus = document.querySelector<HTMLSpanElement>("#save-status")!;
+const gameModeSelect = document.querySelector<HTMLSelectElement>("#game-mode-select")!;
+const whitePlayerName = document.querySelector<HTMLSpanElement>("#white-card .player-name")!;
+const whitePlayerCaption = document.querySelector<HTMLSpanElement>("#white-card .player-caption")!;
 
-function initialState(): GameState {
+function initialState(mode: GameMode = "two-player"): GameState {
   const board: Board = Array.from({ length: 8 }, () => Array<Cell>(8).fill(null));
   board[3][3] = "white";
   board[3][4] = "black";
   board[4][3] = "black";
   board[4][4] = "white";
-  return { board, turn: "black", lastMove: null, finished: false, passed: null };
+  return { board, turn: "black", lastMove: null, finished: false, passed: null, mode };
 }
 
 function opponent(player: Player): Player {
@@ -72,9 +77,11 @@ function legalMoves(board: Board, player: Player): [number, number][] {
   return moves;
 }
 
-function validSavedState(value: unknown): value is GameState {
+type SavedGameState = Omit<GameState, "mode"> & { mode?: GameMode };
+
+function validSavedState(value: unknown): value is SavedGameState {
   if (!value || typeof value !== "object") return false;
-  const state = value as Partial<GameState>;
+  const state = value as Partial<SavedGameState>;
   return Array.isArray(state.board)
     && state.board.length === 8
     && state.board.every((row) => Array.isArray(row)
@@ -85,7 +92,8 @@ function validSavedState(value: unknown): value is GameState {
       && state.lastMove.length === 2
       && state.lastMove.every((coordinate) => Number.isInteger(coordinate) && coordinate >= 0 && coordinate < 8)))
     && typeof state.finished === "boolean"
-    && (state.passed === null || state.passed === "black" || state.passed === "white");
+    && (state.passed === null || state.passed === "black" || state.passed === "white")
+    && (state.mode === undefined || state.mode === "two-player" || state.mode === "computer");
 }
 
 function loadState(): GameState {
@@ -93,7 +101,7 @@ function loadState(): GameState {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return initialState();
     const parsed: unknown = JSON.parse(saved);
-    if (validSavedState(parsed)) return parsed;
+    if (validSavedState(parsed)) return { ...parsed, mode: parsed.mode ?? "two-player" };
     localStorage.removeItem(STORAGE_KEY);
   } catch (error) {
     console.warn("Could not restore the saved game.", error);
@@ -102,6 +110,16 @@ function loadState(): GameState {
 }
 
 let state = loadState();
+let computerMoveTimer: number | undefined;
+
+function isComputerTurn(): boolean {
+  return state.mode === "computer" && state.turn === "white" && !state.finished;
+}
+
+function playerLabel(player: Player): string {
+  if (player === "white" && state.mode === "computer") return "COMPUTER";
+  return player.toUpperCase();
+}
 
 function persist(): void {
   try {
@@ -133,7 +151,7 @@ function render(flippedCells: ReadonlySet<string> = new Set()): void {
       button.type = "button";
       button.setAttribute("role", "gridcell");
       button.setAttribute("aria-label", `${String.fromCharCode(65 + col)}${row + 1}${cell ? ` ${cell === "black" ? "黒" : "白"}石` : isLegal ? "置けます" : "空きマス"}`);
-      button.disabled = !isLegal || state.finished;
+      button.disabled = !isLegal || state.finished || isComputerTurn();
       if (cell) {
         const stone = document.createElement("span");
         const isLastMove = state.lastMove?.[0] === row && state.lastMove[1] === col;
@@ -153,20 +171,25 @@ function render(flippedCells: ReadonlySet<string> = new Set()): void {
 
   blackScoreElement.textContent = String(blackCount);
   whiteScoreElement.textContent = String(whiteCount);
+  gameModeSelect.value = state.mode;
+  whitePlayerName.textContent = state.mode === "computer" ? "COMPUTER" : "WHITE";
+  whitePlayerCaption.textContent = state.mode === "computer" ? "後手 · CPU" : "後手";
   blackCard.classList.toggle("player-active", !state.finished && state.turn === "black");
   whiteCard.classList.toggle("player-active", !state.finished && state.turn === "white");
   turnStone.className = `turn-indicator stone-${state.turn}`;
   turnCount.innerHTML = `${String(blackCount + whiteCount - 3).padStart(2, "0")} <small>手目</small>`;
 
   if (state.finished) {
-    turnLabel.textContent = blackCount === whiteCount ? "引き分け" : `${blackCount > whiteCount ? "BLACK" : "WHITE"} の勝ち`;
+    const winner: Player = blackCount > whiteCount ? "black" : "white";
+    turnLabel.textContent = blackCount === whiteCount ? "引き分け" : `${playerLabel(winner)} の勝ち`;
     turnHint.textContent = `対局終了 · 黒 ${blackCount} — ${whiteCount} 白`;
     turnStone.classList.add("stone-finished");
   } else {
-    turnLabel.textContent = `${state.turn === "black" ? "BLACK" : "WHITE"} の番`;
+    turnLabel.textContent = `${playerLabel(state.turn)} の番`;
     turnHint.textContent = state.passed
-      ? `${state.passed === "black" ? "BLACK" : "WHITE"} はパス。続けてあなたの番です`
-      : moves.size ? "光るマスに石を置いてください" : "置ける場所はありません";
+      ? `${playerLabel(state.passed)} はパス。続けて${state.turn === "black" ? "あなた" : playerLabel(state.turn)}の番です`
+      : isComputerTurn() ? "コンピュータが考えています…"
+        : moves.size ? "光るマスに石を置いてください" : "置ける場所はありません";
     turnStone.classList.remove("stone-finished");
   }
 }
@@ -191,14 +214,44 @@ function play(row: number, col: number): void {
   }
   persist();
   render(flippedCells);
+  scheduleComputerMove();
+}
+
+function scheduleComputerMove(): void {
+  if (computerMoveTimer !== undefined) window.clearTimeout(computerMoveTimer);
+  if (!isComputerTurn()) return;
+
+  computerMoveTimer = window.setTimeout(() => {
+    computerMoveTimer = undefined;
+    if (!isComputerTurn()) return;
+    const moves = legalMoves(state.board, "white");
+    const move = moves[Math.floor(Math.random() * moves.length)];
+    if (move) play(move[0], move[1]);
+  }, 450);
 }
 
 document.querySelector<HTMLButtonElement>("#new-game-button")!.addEventListener("click", () => {
   const hasMoves = state.lastMove !== null || state.finished;
   if (hasMoves && !window.confirm("現在の対局を終了して、新しい対局を始めますか？")) return;
-  state = initialState();
+  state = initialState(state.mode);
   persist();
   render();
+  scheduleComputerMove();
+});
+
+gameModeSelect.addEventListener("change", () => {
+  const nextMode: GameMode = gameModeSelect.value === "computer" ? "computer" : "two-player";
+  if (nextMode !== state.mode) {
+    const hasMoves = state.lastMove !== null || state.finished;
+    if (hasMoves && !window.confirm("対戦モードを変更して、新しい対局を始めますか？")) {
+      gameModeSelect.value = state.mode;
+      return;
+    }
+    state = initialState(nextMode);
+    persist();
+    render();
+    scheduleComputerMove();
+  }
 });
 
 document.querySelector<HTMLDivElement>("#row-labels")!.innerHTML =
@@ -206,6 +259,7 @@ document.querySelector<HTMLDivElement>("#row-labels")!.innerHTML =
 
 render();
 persist();
+scheduleComputerMove();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
