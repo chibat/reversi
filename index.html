@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#123d32" />
+    <meta name="description" content="スマートフォン1台で遊べる、ふたり用オセロゲーム。" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Reversi — ふたりでオセロ</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Reversi ホーム">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span>REVERSI<span class="brand-ja">ふたりでオセロ</span></span>
+        </a>
+        <button class="icon-button install-button" id="install-button" type="button" aria-label="アプリをインストール" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+        </button>
+      </header>
+
+      <main>
+        <section class="game-intro" aria-labelledby="game-title">
+          <div>
+            <p class="eyebrow">PASS &amp; PLAY</p>
+            <h1 id="game-title">さあ、対局しよう。</h1>
+          </div>
+          <button class="new-game-button" id="new-game-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m-4.1-3A8 8 0 0 1 18 6l2 2M4 16l2 2a8 8 0 0 0 13.1-3" /></svg>
+            <span>新しい対局</span>
+          </button>
+        </section>
+
+        <section class="scoreboard" aria-label="現在のスコア">
+          <div class="player-card player-black" id="black-card">
+            <div class="player-info">
+              <span class="stone stone-black" aria-hidden="true"></span>
+              <div><span class="player-name">BLACK</span><span class="player-caption">先手</span></div>
+            </div>
+            <span class="score" id="black-score">2</span>
+          </div>
+          <div class="score-divider" aria-hidden="true"><span>—</span></div>
+          <div class="player-card player-white" id="white-card">
+            <div class="player-info">
+              <span class="stone stone-white" aria-hidden="true"></span>
+              <div><span class="player-name">WHITE</span><span class="player-caption">後手</span></div>
+            </div>
+            <span class="score" id="white-score">2</span>
+          </div>
+        </section>
+
+        <section class="turn-panel" aria-live="polite" aria-atomic="true">
+          <span class="turn-indicator stone-black" id="turn-stone" aria-hidden="true"></span>
+          <div class="turn-copy">
+            <span class="turn-label" id="turn-label">BLACK の番</span>
+            <span class="turn-hint" id="turn-hint">置ける場所を選んでください</span>
+          </div>
+          <span class="turn-count" id="turn-count">01 <small>手目</small></span>
+        </section>
+
+        <section class="board-wrap" aria-label="オセロ盤">
+          <div class="board-coordinates board-coordinates-top" aria-hidden="true">
+            <span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span><span></span>
+          </div>
+          <div class="board-row">
+            <div class="board-coordinates board-coordinates-side" id="row-labels" aria-hidden="true"></div>
+            <div class="board" id="board" role="grid" aria-label="オセロ盤"></div>
+            <div class="board-coordinates board-coordinates-side" aria-hidden="true">
+              <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>
+            </div>
+          </div>
+          <div class="board-coordinates board-coordinates-bottom" aria-hidden="true">
+            <span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span><span></span>
+          </div>
+        </section>
+
+        <footer class="game-footer">
+          <span><span class="legal-dot" aria-hidden="true"></span>置ける場所</span>
+          <span id="save-status">対局は自動で保存されます</span>
+        </footer>
+      </main>
+      <p class="page-note">ふたりでひとつの画面を囲んで遊ぼう。</p>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+# Dependencies and generated output
+node_modules/
+dist/
+.wrangler/
+coverage/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Local files
+*.log
+.DS_Store
