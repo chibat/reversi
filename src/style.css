@@ -19,6 +19,7 @@ button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 3px solid #e1a94c; outline-offset: 3px; }
 .app-shell { width: min(100% - 40px, 480px); margin: 0 auto; padding: 28px 0 20px; }
 .topbar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 30px; border-bottom: 1px solid var(--line); }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
 .brand { display: flex; align-items: center; gap: 11px; color: var(--green-dark); text-decoration: none; font-family: "Manrope", sans-serif; font-size: 15px; font-weight: 800; letter-spacing: .12em; }
 .brand-ja { display: block; margin-top: 2px; color: #878b83; font-family: "DM Sans", sans-serif; font-size: 9px; font-weight: 500; letter-spacing: .1em; }
 .brand-mark { width: 31px; height: 31px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; padding: 4px; background: var(--green-dark); border-radius: 8px; }
@@ -26,6 +27,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #e1a94c; outline-offs
 .brand-mark i:nth-child(2), .brand-mark i:nth-child(3) { background: #73a981; }
 .icon-button { display: grid; place-items: center; width: 40px; height: 40px; color: var(--green-dark); border: 1px solid var(--line); border-radius: 12px; background: #fffefa; cursor: pointer; }
 .icon-button svg, .new-game-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.github-link svg { width: 21px; height: 21px; fill: currentColor; stroke: none; }
+.github-link:hover { background: #e9eee5; }
 .icon-button[hidden] { display: none; }
 .game-intro { display: flex; align-items: end; justify-content: space-between; gap: 12px; padding: 30px 0 24px; }
 .eyebrow { margin: 0 0 7px; color: #9b9d91; font-family: "Manrope", sans-serif; font-size: 9px; font-weight: 700; letter-spacing: .19em; }
