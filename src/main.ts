@@ -4,6 +4,7 @@ type Player = "black" | "white";
 type Cell = Player | null;
 type Board = Cell[][];
 type GameMode = "two-player" | "computer";
+type Difficulty = "weak" | "medium" | "strong";
 type GameState = {
   board: Board;
   turn: Player;
@@ -11,6 +12,7 @@ type GameState = {
   finished: boolean;
   passed: Player | null;
   mode: GameMode;
+  level: Difficulty;
 };
 
 const STORAGE_KEY = "reversi-game-v1";
@@ -30,16 +32,18 @@ const turnHint = document.querySelector<HTMLSpanElement>("#turn-hint")!;
 const turnCount = document.querySelector<HTMLSpanElement>("#turn-count")!;
 const saveStatus = document.querySelector<HTMLSpanElement>("#save-status")!;
 const gameModeSelect = document.querySelector<HTMLSelectElement>("#game-mode-select")!;
+const computerLevelRow = document.querySelector<HTMLDivElement>("#computer-level-row")!;
+const computerLevelSelect = document.querySelector<HTMLSelectElement>("#computer-level-select")!;
 const whitePlayerName = document.querySelector<HTMLSpanElement>("#white-card .player-name")!;
 const whitePlayerCaption = document.querySelector<HTMLSpanElement>("#white-card .player-caption")!;
 
-function initialState(mode: GameMode = "two-player"): GameState {
+function initialState(mode: GameMode = "two-player", level: Difficulty = "weak"): GameState {
   const board: Board = Array.from({ length: 8 }, () => Array<Cell>(8).fill(null));
   board[3][3] = "white";
   board[3][4] = "black";
   board[4][3] = "black";
   board[4][4] = "white";
-  return { board, turn: "black", lastMove: null, finished: false, passed: null, mode };
+  return { board, turn: "black", lastMove: null, finished: false, passed: null, mode, level };
 }
 
 function opponent(player: Player): Player {
@@ -77,7 +81,108 @@ function legalMoves(board: Board, player: Player): [number, number][] {
   return moves;
 }
 
-type SavedGameState = Omit<GameState, "mode"> & { mode?: GameMode };
+const POSITION_WEIGHTS = [
+  [100, -30, 10, 5, 5, 10, -30, 100],
+  [-30, -50, -5, -5, -5, -5, -50, -30],
+  [10, -5, 5, 2, 2, 5, -5, 10],
+  [5, -5, 2, 1, 1, 2, -5, 5],
+  [5, -5, 2, 1, 1, 2, -5, 5],
+  [10, -5, 5, 2, 2, 5, -5, 10],
+  [-30, -50, -5, -5, -5, -5, -50, -30],
+  [100, -30, 10, 5, 5, 10, -30, 100],
+];
+
+function isDifficulty(value: unknown): value is Difficulty {
+  return value === "weak" || value === "medium" || value === "strong";
+}
+
+function boardAfterMove(board: Board, row: number, col: number, player: Player, captured: [number, number][]): Board {
+  const nextBoard = board.map((line) => [...line]);
+  nextBoard[row][col] = player;
+  for (const [capturedRow, capturedCol] of captured) nextBoard[capturedRow][capturedCol] = player;
+  return nextBoard;
+}
+
+function evaluateBoard(board: Board, perspective: Player): number {
+  let score = 0;
+  for (let row = 0; row < 8; row += 1) {
+    for (let col = 0; col < 8; col += 1) {
+      const cell = board[row][col];
+      if (cell) score += POSITION_WEIGHTS[row][col] * (cell === perspective ? 1 : -1);
+    }
+  }
+  const mobility = legalMoves(board, perspective).length - legalMoves(board, opponent(perspective)).length;
+  return score + mobility * 4;
+}
+
+function discDifference(board: Board, perspective: Player): number {
+  let difference = 0;
+  for (const row of board) {
+    for (const cell of row) {
+      if (cell) difference += cell === perspective ? 1 : -1;
+    }
+  }
+  return difference;
+}
+
+function minimax(
+  board: Board,
+  turn: Player,
+  depth: number,
+  alpha: number,
+  beta: number,
+  perspective: Player,
+): number {
+  const moves = legalMoves(board, turn);
+  if (!moves.length) {
+    const next = opponent(turn);
+    if (!legalMoves(board, next).length) return discDifference(board, perspective) * 10_000 + evaluateBoard(board, perspective);
+    if (depth === 0) return evaluateBoard(board, perspective);
+    return minimax(board, next, depth - 1, alpha, beta, perspective);
+  }
+  if (depth === 0) return evaluateBoard(board, perspective);
+
+  const maximizing = turn === perspective;
+  let best = maximizing ? -Infinity : Infinity;
+  for (const [row, col] of moves) {
+    const captured = capturesFor(board, row, col, turn);
+    const value = minimax(boardAfterMove(board, row, col, turn, captured), opponent(turn), depth - 1, alpha, beta, perspective);
+    if (maximizing) {
+      best = Math.max(best, value);
+      alpha = Math.max(alpha, best);
+    } else {
+      best = Math.min(best, value);
+      beta = Math.min(beta, best);
+    }
+    if (beta <= alpha) break;
+  }
+  return best;
+}
+
+function chooseComputerMove(board: Board, level: Difficulty): [number, number] | undefined {
+  const moves = legalMoves(board, "white");
+  if (!moves.length) return undefined;
+  if (level === "weak") return moves[Math.floor(Math.random() * moves.length)];
+
+  const depth = level === "medium" ? 1 : 4;
+  let bestScore = -Infinity;
+  const bestMoves: [number, number][] = [];
+  for (const [row, col] of moves) {
+    const captured = capturesFor(board, row, col, "white");
+    const nextBoard = boardAfterMove(board, row, col, "white", captured);
+    const score = minimax(nextBoard, "black", depth - 1, -Infinity, Infinity, "white");
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves.length = 0;
+      bestMoves.push([row, col]);
+    } else if (score === bestScore) {
+      bestMoves.push([row, col]);
+    }
+  }
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+}
+
+type SavedGameState = Omit<GameState, "mode" | "level"> & { mode?: GameMode; level?: Difficulty };
 
 function validSavedState(value: unknown): value is SavedGameState {
   if (!value || typeof value !== "object") return false;
@@ -93,7 +198,8 @@ function validSavedState(value: unknown): value is SavedGameState {
       && state.lastMove.every((coordinate) => Number.isInteger(coordinate) && coordinate >= 0 && coordinate < 8)))
     && typeof state.finished === "boolean"
     && (state.passed === null || state.passed === "black" || state.passed === "white")
-    && (state.mode === undefined || state.mode === "two-player" || state.mode === "computer");
+    && (state.mode === undefined || state.mode === "two-player" || state.mode === "computer")
+    && (state.level === undefined || isDifficulty(state.level));
 }
 
 function loadState(): GameState {
@@ -101,7 +207,9 @@ function loadState(): GameState {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return initialState();
     const parsed: unknown = JSON.parse(saved);
-    if (validSavedState(parsed)) return { ...parsed, mode: parsed.mode ?? "two-player" };
+    if (validSavedState(parsed)) {
+      return { ...parsed, mode: parsed.mode ?? "two-player", level: parsed.level ?? "weak" };
+    }
     localStorage.removeItem(STORAGE_KEY);
   } catch (error) {
     console.warn("Could not restore the saved game.", error);
@@ -172,6 +280,8 @@ function render(flippedCells: ReadonlySet<string> = new Set()): void {
   blackScoreElement.textContent = String(blackCount);
   whiteScoreElement.textContent = String(whiteCount);
   gameModeSelect.value = state.mode;
+  computerLevelSelect.value = state.level;
+  computerLevelRow.hidden = state.mode !== "computer";
   whitePlayerName.textContent = state.mode === "computer" ? "COMPUTER" : "WHITE";
   whitePlayerCaption.textContent = state.mode === "computer" ? "後手 · CPU" : "後手";
   blackCard.classList.toggle("player-active", !state.finished && state.turn === "black");
@@ -224,8 +334,7 @@ function scheduleComputerMove(): void {
   computerMoveTimer = window.setTimeout(() => {
     computerMoveTimer = undefined;
     if (!isComputerTurn()) return;
-    const moves = legalMoves(state.board, "white");
-    const move = moves[Math.floor(Math.random() * moves.length)];
+    const move = chooseComputerMove(state.board, state.level);
     if (move) play(move[0], move[1]);
   }, 450);
 }
@@ -233,7 +342,7 @@ function scheduleComputerMove(): void {
 document.querySelector<HTMLButtonElement>("#new-game-button")!.addEventListener("click", () => {
   const hasMoves = state.lastMove !== null || state.finished;
   if (hasMoves && !window.confirm("現在の対局を終了して、新しい対局を始めますか？")) return;
-  state = initialState(state.mode);
+  state = initialState(state.mode, state.level);
   persist();
   render();
   scheduleComputerMove();
@@ -247,11 +356,23 @@ gameModeSelect.addEventListener("change", () => {
       gameModeSelect.value = state.mode;
       return;
     }
-    state = initialState(nextMode);
+    state = initialState(nextMode, state.level);
     persist();
     render();
     scheduleComputerMove();
   }
+});
+
+computerLevelSelect.addEventListener("change", () => {
+  const nextLevel = computerLevelSelect.value;
+  if (!isDifficulty(nextLevel)) {
+    computerLevelSelect.value = state.level;
+    return;
+  }
+  state.level = nextLevel;
+  persist();
+  render();
+  scheduleComputerMove();
 });
 
 document.querySelector<HTMLDivElement>("#row-labels")!.innerHTML =
