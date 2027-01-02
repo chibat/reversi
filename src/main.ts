@@ -37,7 +37,7 @@ const computerLevelSelect = document.querySelector<HTMLSelectElement>("#computer
 const whitePlayerName = document.querySelector<HTMLSpanElement>("#white-card .player-name")!;
 const whitePlayerCaption = document.querySelector<HTMLSpanElement>("#white-card .player-caption")!;
 
-function initialState(mode: GameMode = "two-player", level: Difficulty = "weak"): GameState {
+function initialState(mode: GameMode = "computer", level: Difficulty = "medium"): GameState {
   const board: Board = Array.from({ length: 8 }, () => Array<Cell>(8).fill(null));
   board[3][3] = "white";
   board[3][4] = "black";
@@ -208,7 +208,7 @@ function loadState(): GameState {
     if (!saved) return initialState();
     const parsed: unknown = JSON.parse(saved);
     if (validSavedState(parsed)) {
-      return { ...parsed, mode: parsed.mode ?? "two-player", level: parsed.level ?? "weak" };
+      return { ...parsed, mode: parsed.mode ?? "computer", level: parsed.level ?? "medium" };
     }
     localStorage.removeItem(STORAGE_KEY);
   } catch (error) {
